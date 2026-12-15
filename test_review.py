@@ -1,0 +1,41 @@
+import unittest
+import numpy as np
+from features import build, windows
+from demo import synthetic
+from review import allocate, select, evaluate, order
+
+
+class ReviewTest(unittest.TestCase):
+    def test_mask(self):
+        x = np.random.default_rng(0).normal(size=(3, 20, 25))
+        x[:, :, :2] = (194 - 10 * np.arange(20))[None, :, None]
+        x[0, 0, :2] = 0
+        keep, ix, v = build(x)
+        self.assertEqual(keep.tolist(), [False, True, True])
+        for j, cut in enumerate(ix.T):
+            a = x[keep].copy()
+            for row, c in zip(a, cut):
+                row[c + 1 :] = np.nan
+                row[c, [6, 7, 8, 10, 12, 14]] = np.nan
+                row[c - 1 : c + 1, 17:] = np.nan
+            np.testing.assert_array_equal(v[:, j], windows(a, cut))
+
+    def test_capacity(self):
+        p = np.arange(101)
+        lag = np.ones(len(p))
+        s, _ = allocate(p, p, lag, lag, 5)
+        self.assertEqual(np.bincount(s).tolist(), [96, 2, 3])
+        self.assertSetEqual(set(np.flatnonzero(s)), set(order(p)[:5]))
+        self.assertEqual(select(p).sum(), 6)
+
+    def test_future_month(self):
+        data, lag = synthetic()
+        first = evaluate(data, lag, algo="lr")
+        data["X"][data["month"] == 3] = 0
+        second = evaluate(data, None, algo="lr")
+        for h in ["100", "50", "30", "20", "10", "two_stage"]:
+            self.assertEqual(first["2"][h]["hits"], second["2"][h]["hits"])
+
+
+if __name__ == "__main__":
+    unittest.main()

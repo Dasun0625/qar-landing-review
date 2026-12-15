@@ -1,0 +1,10 @@
+*
+!/.gitignore
+!/README.md
+!/DATA.md
+!/requirements.txt
+!/features.py
+!/history.py
+!/demo.py
+!/review.py
+!/test_review.py
