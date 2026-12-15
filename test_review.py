@@ -6,6 +6,16 @@ from review import allocate, select, evaluate, order
 
 
 class ReviewTest(unittest.TestCase):
+    def test_matching_uses_median(self):
+        from supplement import matched
+        from features import NAMES
+
+        x = np.zeros((6, len(NAMES)))
+        x[:, NAMES.index("pitch")] = [4, 0, 1, 2, 3, 29]
+        y = np.array([1, 0, 0, 0, 0, 0])
+        result = matched(x, y, np.ones(6), 2 * y, np.arange(6))
+        self.assertEqual(result["delta"], 2.0)
+
     def test_mask(self):
         x = np.random.default_rng(0).normal(size=(3, 20, 25))
         x[:, :, :2] = (194 - 10 * np.arange(20))[None, :, None]

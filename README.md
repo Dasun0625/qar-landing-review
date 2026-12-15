@@ -34,8 +34,17 @@ Windows PowerShell 可用 `.\.venv\Scripts\Activate.ps1` 激活环境。默认�
 | [features.py](features.py) | 搜索五个高度的首次触发位置，按时间窗提取 27 项候选特征 |
 | [review.py](review.py) | 仅用过去月份拟合截尾界限和模型，按月排序，分两阶段去重，配对重抽样 |
 | [history.py](history.py) | 控制训练正例数，检验聚类稳定性，比较普通模型、分组模型与打乱标签的对照 |
+| [supplement.py](supplement.py) | 历史样本量和重采样对照、逐例匹配与敏感性分析 |
 | [demo.py](demo.py) | 合成数据生成与本地命令行入口 |
 | [test_review.py](test_review.py) | 检查未来观测遮蔽、名额取整、去重和月份隔离 |
 | [DATA.md](DATA.md) | 输入结构、字段顺序与数据使用方法 |
 
 公开版本支持检查算法和运行流程。真实航段、逐例得分和训练结果均未发布，合成示例不能还原研究样本的数值。
+
+## 补充分析
+
+调用 `supplement.comparison(x, y, t, fold, method)` 可比较普通提升树、加权树和逻辑回归，对应 `plain`、`weight`、`lr`。可通过 `size` 指定正例数，通过 `seeds=CURVE_SEEDS[:5]` 限制为前五次训练。若要运行 `over`、`under` 或 `smote`，请额外运行 `python -m pip install imbalanced-learn==0.14.0`。仅在训练期重采样。
+
+`supplement.matched` 接收同一高度的评估期特征、标签、月份、事后组号和日期组。子组 2 的每例与同月五个正常航段匹配，先减去五个对照的中位数，再对配对差取均值。同一高度不重复使用对照。以日期为单位，对固定匹配集重抽样。
+
+`supplement.sensitivity(X, y, month, keep=None, cumulative=False)` 支持用布尔掩码同时筛选训练月和测试月。将 `cumulative` 设为 True 可比较将当前及此前各档特征拼接的方案。输入顺序沿用 DATA.md。
