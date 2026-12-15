@@ -6,6 +6,36 @@ from review import allocate, select, evaluate, order
 
 
 class ReviewTest(unittest.TestCase):
+    def test_peak_excludes_cutoff(self):
+        from objectives import future_peak
+
+        loads = np.array([[4.0, 8.0, 9.0, 2.0, 1.0]])
+        self.assertEqual(future_peak(loads, np.array([1]), 0, 5, hz=2)[0], 2.0)
+
+    def test_unseen_outcomes_do_not_affect_scores(self):
+        from objectives import scores
+
+        data, _ = synthetic()
+        X, y, m = [data[key] for key in ("X", "y", "month")]
+        g = y + np.linspace(0, 0.1, len(y))
+        a = scores(X, y, m, g, 2, 20, "q90", seeds=[42])
+        g[m >= 2] = np.nan
+        y[m >= 2] = 1
+        b = scores(X, y, m, g, 2, 20, "q90", seeds=[42])
+        np.testing.assert_array_equal(a, b)
+
+    def test_budget_and_permutation(self):
+        from objectives import capacity, training_target
+
+        m = np.repeat([1, 2], 50)
+        y = np.arange(100) % 7 == 0
+        g = np.arange(100)
+        p = training_target("mean", y, m, g, 17)
+        np.testing.assert_array_equal(p[y], g[y])
+        for month in [1, 2]:
+            np.testing.assert_array_equal(np.sort(p[m == month]), g[m == month])
+        np.testing.assert_array_equal(np.bincount(capacity(g, g)), [95, 2, 3])
+
     def test_matching_uses_median(self):
         from supplement import matched
         from features import NAMES

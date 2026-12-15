@@ -1,5 +1,33 @@
 # QAR 重着陆离线复核排序
 
+### 补充实验 · 连续目标与双阶段排序
+
+完成下方环境安装后，运行 `python objectives.py` 可对合成数据比较五种排序。示例输出只供检查接口和计算流程。训练与评估按时间划分，测试期的载荷值不能传入模型拟合过程。
+
+- [objectives.py](objectives.py) 提供未来载荷目标提取、分月训练、训练月内的负例目标置换、名额分配和日期组配对重抽样。依次使用 `vs`、`binary`、`square`、`mean`、`q90` 比较垂直速度基线、加权分类、二元平方损失、连续均值回归、连续分位数回归。
+- [explain.py](explain.py) 的 `contributions` 返回各特征在原始模型输出上的加和贡献及逐种子分数。分类器使用原始对数几率解释，名单按五次预测概率的均值排序。贡献描述模型行为，不能说明因果关系。
+- 运行 `python -m unittest -v` 包含对结果窗口边界、测试标签隔离、负例置换和双阶段名额的检查。
+
+以下片段可在仓库根目录用合成数据核对一张混合名单。
+
+```python
+import numpy as np
+from demo import synthetic
+from objectives import scores, capacity
+data, _ = synthetic()
+X, y, m = (data[k] for k in ("X", "y", "month"))
+g = 1 + y + np.random.default_rng(42).normal(0, .12, len(y))
+for mo in np.unique(m)[1:]:
+    a = scores(X, y, m, g, mo, 20, "q90").mean(0)
+    b = scores(X, y, m, g, mo, 10, "binary").mean(0)
+    s = capacity(a, b, fraction=.5, pct=5)
+    print(mo, int((s > 0).sum()), int(y[m == mo][s > 0].sum()))
+```
+
+将上面较早一档的高度换成 30、20 或 10，分别遍历两张名单的五种排序，即可得到 75 种配对。两档均为 10 时仅比较同高度的名单合并。每个评估时段独立取整，先按第一列分数选取名额，再按第二列分数去重补齐。按更短时段前向评估时，传入按时间递增的时段编号，并保留初始训练期。通过 `permutation` 指定随机种子可只打乱同一训练月份的正常样本结果值。固定分数后，使用 review.sim 和 review.samples 重新计算两阶段配对区间。
+
+### 基础实验
+
 这个教学示例研究一个问题。每月只能复核 5% 的着陆航段时，先按较高位置的信号选择一部分航段，再按较低位置的信号补齐名单，能覆盖多少个标记事件？
 
 整个示例从伪随机数生成数据，无须下载任何航班记录。代码用于比较离线排序方法。测量窗口依赖事后对齐，分数不表示经校准的概率，记录时差也不能用作实时预警时间。
