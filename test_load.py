@@ -78,3 +78,19 @@ class TrialTests(TestCase):
                 )
             )
         np.testing.assert_allclose(boot_hits(ranks, y, gid, weights), reference)
+
+    def test_near_boundary_removal(self):
+        from margin import retained
+
+        _, y, m, g = demo()
+        for mo in (2, 3):
+            alltr = subset(m, y, mo, 4, 0)
+            fixed = retained(m, y, g, mo, 4, 0, 1.42)
+            random = retained(m, y, g, mo, 4, 0, 1.42, True)
+            assert not (g[fixed & (y == 0)] >= 1.42).any()
+            for t in np.unique(m):
+                self.assertEqual((fixed & (m == t)).sum(), (random & (m == t)).sum())
+            for mask in (fixed, random):
+                self.assertTrue((mask <= alltr).all())
+                np.testing.assert_array_equal(mask[y == 1], alltr[y == 1])
+                self.assertLess(mask.sum(), alltr.sum())

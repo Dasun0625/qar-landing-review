@@ -150,6 +150,9 @@ def summary(scores, y, m, block, peak, level="16", b=2000):
                 ("true", "high"),
                 ("high", "middle"),
                 ("high", "low"),
+                ("omit", "omitperm"),
+                ("control", "controlperm"),
+                ("omit", "control"),
             ]:
                 if one not in partial or two not in partial:
                     continue
@@ -185,6 +188,7 @@ def encode(v):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--tail")
+    parser.add_argument("--margin")
     parser.add_argument("--scores", default="predictions.npz")
     parser.add_argument("--features")
     parser.add_argument("--peak")
@@ -196,6 +200,9 @@ if __name__ == "__main__":
         pred = dict(f)
     if args.tail:
         with np.load(args.tail, allow_pickle=False) as z:
+            pred.update(dict(z))
+    if args.margin:
+        with np.load(args.margin, allow_pickle=False) as z:
             pred.update(dict(z))
     if args.features:
         with np.load(args.features, allow_pickle=False) as d:
