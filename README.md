@@ -1,5 +1,41 @@
 # QAR 重着陆离线复核排序
 
+## 正常航段载荷与稀有事件排序
+
+### 合成数据复现
+
+使用 Python 3.10，在仓库根目录安装依赖并运行以下命令。请在空的工作副本中运行，避免覆盖同名结果文件。
+
+```bash
+python -m pip install -r requirements.txt
+python -m unittest -v
+python load_trial.py
+python upper_tail.py
+python evaluate_load.py --tail tail.npz
+```
+
+两个训练脚本使用相同的合成数据生成器，分别生成 predictions.npz 和 tail.npz。默认示例共三个时段，每段 420 行，评估后两段。示例以随机生成的垂直速度与噪声构造连续结果，并据此生成事件标签。它采用少量训练重复以缩短运行时间，输出仅用于核对流程。
+
+- load_trial.py 对训练正例做嵌套抽样，正常样本全部保留。true 使用真实配对的合成载荷，perm 打乱各训练月内正常载荷的配对，band 仅在各月以正常载荷第 90 百分位数划分的两组内打乱。三者均拟合条件第 90 百分位数。cls 学习原始事件标签。
+- upper_tail.py 在训练正类中分别加入高载荷正常样本（high），或来自相同月份的等量随机样本（random）、底部样本（low）、居中样本（middle）。全部方法仍依据原始事件标签评价。
+- evaluate_load.py 将前两步的分数按月排名。mix 和 sham 分别把 cls 名次与 true 或 perm 的名次等权平均。summary.json 的 fits 按高度与训练正例数分组，包含平均命中数、各月 AP（百分数）、各复核比例下的平均命中数和事件覆盖频次。event_freq 的三项分别表示从未命中、至少半数重复命中、全部重复命中的事件数，后两项有交集。bin_counts 按 0、1、5、10、20、50、100 的月内排名百分数界点分段，三列为相应区间的总数、事件数和高载荷正常样本数，按重复取均值。intensity 仅用于结果分界适合相应区间的自备数据。
+- tests 是配对比较。wins 依次列出前一种方法命中更多、相同和更少的次数。gap_pp 和 ci_pp 以百分点为单位，按日期组重抽样，重复航段计入当次月度名额。区间固定已训练的模型。训练集不变时只拟合一次，配对时将固定结果与每次置换分别比较。
+
+### 自备数据接口
+
+仅在有权处理相应数据的环境中运行。按 DATA.md 准备 features.npz 和对应的 peak.npy。特征文件至少包含 X、month、y、block 四个数组。连续结果为长度等于行数的一维数值数组，必须逐行对齐，并限定为最后一次输入观测之后的结果。模型只读取前 21 个特征。三个时段用递增整数表示，前两个时段分别至少需要 24 和 12 个训练正例，并须有足够的正常样本，后两个评估时段均须包含事件。程序假设行顺序已经核实。
+
+```bash
+python load_trial.py --features features.npz --peak peak.npy --workers 4
+python upper_tail.py --features features.npz --peak peak.npy --workers 4
+python evaluate_load.py --features features.npz --peak peak.npy --tail tail.npz
+```
+
+自备数据模式采用五个模型种子、20 次抽样、2,000 次日期组重抽样。在 16 个训练事件条件下额外运行组内置换与等量组对照。月内名额向上取整，分数并列时使用固定随机次序。改变输入行序可能影响并列时的名次与抽样结果。模型分数仅用于回顾性排序研究。请勿上传任何真实数据、预测分数、结果文件或权重。
+
+
+## 早期实验与扩展
+
 ### 补充实验 · 连续目标与双阶段排序
 
 完成下方环境安装后，运行 `python objectives.py` 可对合成数据比较五种排序。示例输出只供检查接口和计算流程。训练与评估按时间划分，测试期的载荷值不能传入模型拟合过程。
