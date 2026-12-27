@@ -1,0 +1,7 @@
+*
+!/.gitignore
+!/wind_inputs.py
+!/wind_study.py
+!/test_wind.py
+!/requirements.txt
+!/README.md
