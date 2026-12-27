@@ -1,0 +1,9 @@
+*
+!/.gitignore
+!/demo.py
+!/test_demo.py
+!/sensitivity.py
+!/dtw_demo.py
+!/dtw_core.c
+!/requirements.txt
+!/README.md
